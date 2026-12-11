@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lookout — Autonomous Solana market patrol</title>
+<style>
+:root{
+  --paper:#FAF9F6;
+  --ink:#16150F;
+  --hair:#E3E0D8;
+  --muted:#6C6862;
+  --orange:#E4572E;
+  --watch:#B7791F;
+  --clear:#2E7D4F;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h2,h4,p,ol,ul{margin:0}
+h2{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px}
+h4{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+a{color:inherit;text-decoration:none;border-bottom:1px solid var(--hair)}
+a:hover{border-bottom-color:var(--ink)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.wrap{max-width:1360px;margin:0 auto;padding:0 24px}
+
+/* top bar */
+.topbar{border-bottom:1px solid var(--hair)}
+.tb-inner{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:16px;padding-bottom:12px}
+.wordmark{font-size:15px;font-weight:700;letter-spacing:.22em;line-height:1}
+.tagline{font-size:11px;color:var(--muted);margin-top:6px}
+.tb-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:11px}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.dot.live{background:var(--orange);animation:pulse 1.3s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+.meta{color:var(--muted);font-size:11px}
+#planKey{display:inline-flex;gap:6px;align-items:center;color:var(--muted)}
+#planKey .sep{opacity:.5}
+.btn{font-family:var(--sans);font-size:11px;letter-spacing:.04em;padding:7px 12px;border:1px solid var(--ink);border-radius:3px;background:none;color:var(--ink);cursor:pointer}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.btn.solid:hover:not(:disabled){opacity:.85}
+.btn.outline:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* explainer */
+.explainer{border-bottom:1px solid var(--hair)}
+.explainer-inner{display:flex;gap:24px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;padding-top:8px;padding-bottom:8px;font-size:11px;color:var(--muted)}
+.explainer-text{max-width:920px}
+.attrib{white-space:nowrap}
+
+/* layout */
+.layout{display:grid;grid-template-columns:360px minmax(0,1fr);gap:40px;padding-top:24px;padding-bottom:56px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr;gap:24px;padding-top:16px}}
+
+/* panels */
+.panel{border-top:1px solid var(--hair);padding-top:12px;margin-bottom:24px}
+.panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.panel-head h2{margin-bottom:0}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font-family:var(--mono);font-weight:400;letter-spacing:0}
+details[open]>summary::before{content:"–"}
+details.sub{border-top:1px solid var(--hair);padding-top:10px;margin-top:14px}
+details.sub>summary{margin-bottom:10px}
+
+/* stream */
+.stream{border:1px solid var(--hair);border-radius:3px;max-height:320px;overflow:auto;padding:6px 8px;font-family:var(--mono);font-size:11px;line-height:1.45}
+@media(max-width:900px){.stream{max-height:220px}}
+.ev{display:grid;grid-template-columns:72px 1fr;gap:8px;padding:4px 0;border-bottom:1px solid var(--hair)}
+.ev:last-child{border-bottom:none}
+.ev .ph{color:var(--muted);letter-spacing:.04em;font-size:10px;padding-top:2px}
+.ev .evt{word-break:break-word}
+
+/* watchlist */
+.wl-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--hair);align-items:flex-start}
+.wl-row:last-child{border-bottom:none}
+.wl-name{font-size:12px}
+.addr{font-size:10px;color:var(--muted);font-family:var(--mono)}
+.wl-right{text-align:right;flex:none}
+.wl-check{font-size:10px;color:var(--muted);margin-top:3px;font-family:var(--mono)}
+
+/* policy */
+.pol-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--hair);font-size:11px}
+.pol-row:last-child{border-bottom:none}
+.pol-k{color:var(--muted)}
+.pol-v{text-align:right;max-width:60%;word-break:break-word}
+
+/* strip */
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));border:1px solid var(--hair);border-radius:3px;overflow:hidden;margin-bottom:16px}
+.stat{padding:8px 10px;border-right:1px solid var(--hair)}
+.stat:last-child{border-right:none}
+.stat .k{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.stat .v{font-size:12px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* tables */
+.scroll-x{overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:0 12px 6px 0;border-bottom:1px solid var(--hair);white-space:nowrap}
+.tbl td{padding:8px 12px 8px 0;border-bottom:1px solid var(--hair);vertical-align:top}
+.tbl td:last-child,.tbl th:last-child{padding-right:0}
+.tbl td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tok-s{font-size:12px}
+.reason{font-size:11px;color:var(--muted);max-width:440px}
+
+/* chips + badges */
+.chip{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;padding:1px 6px;border:1px solid;border-radius:2px;line-height:1.5;white-space:nowrap}
+.chip.FLAG{color:var(--orange);border-color:var(--orange)}
+.chip.WATCH{color:var(--watch);border-color:var(--watch)}
+.chip.CLEAR{color:var(--clear);border-color:var(--clear)}
+.chip.partial{color:var(--muted);border-color:var(--hair)}
+.badge{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:1px 6px;border:1px solid var(--hair);border-radius:2px;color:var(--muted);text-transform:uppercase}
+.badge.esc{color:var(--orange);border-color:var(--orange)}
+
+/* briefs */
+.brief{padding:20px 0;border-bottom:1px solid var(--hair)}
+.brief:first-child{padding-top:2px}
+.brief:last-child{border-bottom:none;padding-bottom:0}
+.brief-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.tok{font-size:14px;font-weight:600}
+.brief-text{font-size:13px;max-width:74ch;margin:6px 0 12px}
+.ev-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px}
+.ev-table th{text-align:left;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:0 12px 6px 8px;border-bottom:1px solid var(--hair)}
+.ev-table td{padding:6px 12px 6px 8px;border-bottom:1px solid var(--hair);vertical-align:top}
+.ev-table td.sev{border-left:2px solid var(--hair)}
+.ev-table td.sev.flag{border-left-color:var(--orange)}
+.ev-table td.sev.warn{border-left-color:var(--watch)}
+.ev-table td.sev.ok{border-left-color:var(--clear)}
+.ev-table td.sev.nodata{border-left-color:var(--hair)}
+.ev-table .val{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.src{color:var(--muted);white-space:nowrap}
+.missing{font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:8px}
+.brief-links{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;align-items:baseline}
+
+/* replay banner */
+.banner{border:1px solid var(--hair);border-left:3px solid var(--muted);border-radius:3px;padding:10px 12px;margin-top:16px;font-size:12px}
+.banner.ok{border-left-color:var(--clear)}
+.banner.bad{border-left-color:var(--orange)}
+.replay-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:10px}
+.replay-grid ol{margin:0;padding-left:18px;font-size:11px}
+
+.empty{color:var(--muted);font-size:11px;padding:4px 0}
+
+footer{border-top:1px solid var(--hair);padding:16px 0 48px;font-size:11px;color:var(--muted);line-height:1.6}
+
+/* toast */
+.toast{position:fixed;left:16px;bottom:16px;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:3px;font-size:12px;max-width:340px;z-index:50;opacity:0;transform:translateY(8px);transition:opacity .16s ease,transform .16s ease;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+
+  *{min-width:0}
+  td,th{overflow-wrap:anywhere}
+  @media (max-width:900px){ table{table-layout:fixed;width:100%} .stream{max-height:320px;overflow-y:auto} }
+
+  .decision-strip{margin-top:20px}
+  .decision-strip .d-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .decision-strip .d-name{font-size:20px;font-weight:650;letter-spacing:-.01em}
+  .decision-strip .d-trigger{font-size:15px;margin-top:6px;max-width:72ch}
+  .decision-strip .d-next{color:var(--muted);font-size:13px;margin-top:4px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap tb-inner">
+    <div class="brand">
+      <div class="wordmark">LOOKOUT</div>
+      <div class="tagline">Autonomous Solana market patrol</div>
+    </div>
+    <div class="tb-right">
+      <span class="status"><span class="dot" id="statusDot"></span><span id="statusText">Idle</span></span>
+      <span class="meta" id="lastPatrol">No patrol yet</span>
+      <span class="meta" id="planKey">—</span>
+      <button class="btn solid" id="btnRun">Run patrol now</button>
+      <button class="btn outline" id="btnReplay">Replay recorded patrol</button>
+    </div>
+  </div>
+</header>
+
+<div class="explainer">
+  <div class="wrap explainer-inner">
+    <p class="explainer-text">Lookout senses new and trending Solana pools, triages them against a fixed policy, investigates what survives, and files a verdict with cited evidence. <span class="muted">Every number cites its source. Missing data is never scored.</span></p>
+    <a class="attrib" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Market data: CoinGecko API</a>
+  </div>
+</div>
+
+<div class="wrap" id="replayBanner"></div>
+
+<div class="wrap"><section class="panel decision-strip" id="latestDecision"><h2>Latest decision</h2><div class="empty">Waking the agent…</div></section></div>
+
+<div class="wrap layout">
+  <aside class="rail">
+    <section class="panel">
+      <h2>Decision stream</h2>
+      <div class="stream" id="stream"><div class="empty">Waking the agent…</div></div>
+    </section>
+    <section class="panel">
+      <h2>Watchlist</h2>
+      <div id="watchlist"><div class="empty">Waking the agent…</div></div>
+    </section>
+    <details class="panel" data-key="policy">
+      <summary>Policy</summary>
+      <div id="policy" class="policy" style="margin-top:10px"><div class="empty">Waking the agent…</div></div>
+    </details>
+  </aside>
+
+  <main>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Latest patrol</h2>
+        <div class="meta mono" id="runMeta"></div>
+      </div>
+      <div id="runBody"><div class="empty">Waking the agent…</div></div>
+    </section>
+
+    <section class="panel">
+      <h2>Filed briefs</h2>
+      <div id="briefs"><div class="empty">Waking the agent…</div></div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    Built Dec 2026 for the Long Tail Hackathon (AI Agents track). Deterministic policy <span id="footVersion">v—</span> — no LLM in the decision path. Data: CoinGecko onchain API + Solana RPC.
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ---------------------------------------------------------------
+     utilities
+  --------------------------------------------------------------- */
+  var ESCMAP = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+
+  function $(sel){ return document.querySelector(sel); }
+
+  function esc(v){
+    if(v === null || v === undefined) return '';
+    return String(v).replace(/[&<>"']/g, function(c){ return ESCMAP[c]; });
+  }
+
+  function trim1(n){
+    if(!isFinite(n)) return '—';
+    return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  }
+
+  function fmtUsd(n){
+    if(n === null || n === undefined || n === '' || isNaN(n)) return '—';
+    n = Number(n);
+    var a = Math.abs(n), sign = n < 0 ? '-' : '';
+    if(a >= 1e9) return sign + '$' + trim1(a / 1e9) + 'B';
+    if(a >= 1e6) return sign + '$' + trim1(a / 1e6) + 'M';
+    if(a >= 1e3) return sign + '$' + trim1(a / 1e3) + 'k';
+    return sign + '$' + (a < 1 ? a.toFixed(2) : Math.round(a));
+  }
+
+  function fmtAge(min){
+    if(min === null || min === undefined || isNaN(min)) return '—';
+    min = Number(min);
+    if(min < 1) return '<1m';
+    if(min < 60) return Math.round(min) + 'm';
+    if(min < 1440) return trim1(min / 60) + 'h';
+    return trim1(min / 1440) + 'd';
+  }
+
+  function fmtMs(ms){
+    if(ms === null || ms === undefined || isNaN(ms)) return '—';
+    ms = Number(ms);
+    if(ms < 1000) return Math.round(ms) + 'ms';
+    if(ms < 60000) return trim1(ms / 1000) + 's';
+    return trim1(ms / 60000) + 'm';
+  }
+
+  function fmtScore(n){
+    if(n === null || n === undefined || isNaN(n)) return '—';
+    return trim1(Number(n));
+  }
+
+  function parseDate(v){
+    if(v === null || v === undefined || v === '') return null;
+    var d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function fmtWhen(v){
+    var d = parseDate(v);
+    if(!d) return (v === null || v === undefined) ? '—' : String(v);
+    return d.toLocaleString(undefined, {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
+  }
+
+  function fmtTime(v){
+    var d = parseDate(v);
+    if(!d) return '—';
+    return d.toLocaleTimeString(undefined, {hour12:false});
+  }
+
+  function ago(v){
+    var d = parseDate(v);
+    if(!d) return '—';
+    var m = (Date.now() - d.getTime()) / 60000;
+    if(m < 0) return 'now';
+    if(m < 1) return 'just now';
+    if(m < 60) return Math.round(m) + 'm ago';
+    if(m < 1440) return trim1(m / 60) + 'h ago';
+    return trim1(m / 1440) + 'd ago';
+  }
+
+  function short(s){
+    if(!s) return '—';
+    s = String(s);
+    return s.length > 9 ? s.slice(0, 4) + '…' + s.slice(-4) : s;
+  }
+
+  function trunc(s, n){
+    s = String(s === null || s === undefined ? '' : s);
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  function num(x){ return (x === null || x === undefined || isNaN(x)) ? 0 : x; }
+
+  function vclass(v){ return (v === 'FLAG' || v === 'WATCH' || v === 'CLEAR') ? v : 'CLEAR'; }
+
+  function sevClass(s){
+    return (s === 'flag' || s === 'warn' || s === 'ok' || s === 'nodata') ? s : 'nodata';
+  }
+
+  function planLabel(p){
+    if(!p) return 'plan —';
+    if(typeof p === 'string') return p;
+    if(typeof p === 'object'){
+      if(typeof p.name === 'string') return p.name;
+      if(typeof p.id === 'string') return p.id;
+      if(typeof p.tier === 'string') return p.tier;
+      if(typeof p.label === 'string') return p.label;
+      return 'custom';
+    }
+    return String(p);
+  }
+
+  var toastTimer = null;
+  function toast(msg){
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 6000);
+  }
+
+  /* ---------------------------------------------------------------
+     detail open/closed state preservation
+  --------------------------------------------------------------- */
+  var openState = Object.create(null);
+
+  document.addEventListener('toggle', function(e){
+    var t = e.target;
+    if(t && t.tagName === 'DETAILS' && t.dataset && t.dataset.key){
+      openState[t.dataset.key] = t.open;
+    }
+  }, true);
+
+  function applyOpenState(root){
+    if(!root) return;
+    var nodes = root.querySelectorAll('details[data-key]');
+    for(var i = 0; i < nodes.length; i++){
+      var k = nodes[i].dataset.key;
+      if(k in openState) nodes[i].open = openState[k];
+    }
+  }
+
+  /* ---------------------------------------------------------------
+     app state
+  --------------------------------------------------------------- */
+  var STATE = null;
+  var BUSY = false;
+  var streamInited = false;
+  var loading = false;
+
+  function statCell(k, v){
+    return '<div class="stat"><span class="k">' + esc(k) + '</span><span class="v">' + esc(v) + '</span></div>';
+  }
+
+  /* ---------------------------------------------------------------
+     render: stream
+  --------------------------------------------------------------- */
+  function renderStream(events){
+    var el = $('#stream');
+    if(!el) return;
+    if(!events.length){
+      el.innerHTML = '<div class="empty">No stream events yet.</div>';
+      return;
+    }
+    var atBottom = (el.scrollHeight - el.scrollTop - el.clientHeight) < 12;
+    var html = '';
+    for(var i = 0; i < events.length; i++){
+      var e = events[i] || {};
+      html += '<div class="ev" title="' + esc(fmtTime(e.t)) + '">' +
+                '<span class="ph">' + esc(e.phase || '—') + '</span>' +
+                '<span class="evt">' + esc(e.text || '') + '</span>' +
+              '</div>';
+    }
+    el.innerHTML = html;
+    if(atBottom || !streamInited){
+      el.scrollTop = el.scrollHeight;
+      streamInited = true;
+    }
+  }
+
+  /* ---------------------------------------------------------------
+     render: watchlist
+  --------------------------------------------------------------- */
+  function renderWatchlist(list){
+    var el = $('#watchlist');
+    if(!list.length){
+      el.innerHTML = '<div class="empty">Nothing under recheck.</div>';
+      return;
+    }
+    var html = '';
+    for(var i = 0; i < list.length; i++){
+      var w = list[i] || {};
+      html += '<div class="wl-row">' +
+                '<div class="wl-main">' +
+                  '<div class="wl-name">' + esc(w.name || 'Unknown pool') + '</div>' +
+                  '<div class="addr" title="' + esc(w.poolAddress) + '">' + esc(short(w.poolAddress)) + '</div>' +
+                '</div>' +
+                '<div class="wl-right">' +
+                  '<span class="chip ' + vclass(w.verdict) + '">' + esc(w.verdict || '—') + '</span>' +
+                  '<div class="wl-check">' + esc(w.lastChecked ? ago(w.lastChecked) : '—') + '</div>' +
+                '</div>' +
+              '</div>';
+    }
+    el.innerHTML = html;
+  }
+
+  /* ---------------------------------------------------------------
+     render: policy
+  --------------------------------------------------------------- */
+  function renderPolicy(policy){
+    var el = $('#policy');
+    var rows = [];
+
+    function human(k){
+      return String(k)
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/[_-]/g, ' ')
+        .toLowerCase();
+    }
+
+    function walk(o, pfx){
+      if(!o || typeof o !== 'object') return;
+      var keys = Object.keys(o);
+      for(var i = 0; i < keys.length; i++){
+        var k = keys[i];
+        if(k === 'version') continue;
+        var v = o[k];
+        var label = pfx ? pfx + ' ' + human(k) : human(k);
+        if(v && typeof v === 'object' && !Array.isArray(v)){
+          walk(v, label);
+        } else if(Array.isArray(v)){
+          rows.push([label, v.map(function(x){ return String(x); }).join(', ')]);
+        } else {
+          rows.push([label, String(v)]);
+        }
+      }
+    }
+
+    walk(policy, '');
+
+    if(!rows.length){
+      el.innerHTML = '<div class="empty">No policy loaded.</div>';
+      return;
+    }
+
+    var html = '';
+    for(var i = 0; i < rows.length; i++){
+      var label = rows[i][0];
+      label = label.charAt(0).toUpperCase() + label.slice(1);
+      html += '<div class="pol-row">' +
+                '<span class="pol-k">' + esc(label) + '</span>' +
+                '<span class="pol-v mono" title="' + esc(rows[i][1]) + '">' + esc(rows[i][1]) + '</span>' +
+              '</div>';
+    }
+    el.innerHTML = html;
+  }
+
+  /* ---------------------------------------------------------------
+     render: latest patrol
+  --------------------------------------------------------------- */
+  function renderRun(run){
+    var meta = $('#runMeta');
+    var body = $('#runBody');
+
+    if(!run){
+      meta.innerHTML = '';
+      body.innerHTML = '<div class="empty">No patrol has run yet — first patrol runs on boot.</div>';
+      return;
+    }
+
+    meta.innerHTML = '<span>' + esc(run.mode || 'live') + '</span>' +
+                     '<span class="sep" style="opacity:.5">·</span>' +
+                     '<span>' + esc(fmtWhen(run.startedAt)) + '</span>' +
+                     (run.partial ? '<span class="chip partial">partial run</span>' : '');
+
+    var feeds = run.feeds || {};
+    var cands = run.candidates || [];
+    var deferred = run.deferred || [];
+    var log = run.log || [];
+
+    var strip = '<div class="strip">' +
+      statCell('Feeds in', num(feeds.newPools) + ' new + ' + num(feeds.trendingPools) + ' trending' + (Number(feeds.megafilter) > 0 ? ' + ' + num(feeds.megafilter) + ' megafilter' : '')) +
+      statCell('Investigated', String(cands.length)) +
+      statCell('Deferred', String(deferred.length)) +
+      statCell('Skipped', String(num(run.skippedCount))) +
+      statCell('Duration', fmtMs(run.durationMs)) +
+    '</div>';
+
+    var candHtml;
+    if(cands.length){
+      var rows = '';
+      for(var i = 0; i < cands.length; i++){
+        var c = cands[i] || {};
+        var reasons = (c.reasons || []).map(function(r){ return esc(r); }).join(' · ');
+        rows += '<tr>' +
+          '<td>' +
+            '<div class="tok-s">' + esc(c.name || 'Unknown pool') + '</div>' +
+            '<div class="addr" title="' + esc(c.poolAddress) + '">' + esc(short(c.poolAddress)) + '</div>' +
+          '</td>' +
+          '<td class="num">' + esc(fmtScore(c.score)) +
+            (c.hardFlag ? ' <span class="chip FLAG">flag</span>' : '') +
+          '</td>' +
+          '<td class="reason">' + (reasons || '—') + '</td>' +
+        '</tr>';
+      }
+      candHtml = '<div class="scroll-x"><table class="tbl">' +
+        '<thead><tr><th>Pool</th><th>Score</th><th>Why picked</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>';
+    } else {
+      candHtml = '<div class="empty">No candidates cleared triage.</div>';
+    }
+
+    var deferredHtml = '<details class="sub" data-key="deferred">' +
+      '<summary>Deferred pools (' + deferred.length + ')</summary>';
+    if(deferred.length){
+      var drows = '';
+      for(var j = 0; j < deferred.length; j++){
+        var d = deferred[j] || {};
+        var dreasons = (d.reasons || []).map(function(r){ return esc(r); }).join(' · ');
+        drows += '<tr>' +
+          '<td><div class="tok-s">' + esc(d.name || 'Unknown pool') + '</div>' +
+            '<div class="addr" title="' + esc(d.poolAddress) + '">' + esc(short(d.poolAddress)) + '</div></td>' +
+          '<td class="num">' + esc(fmtScore(d.score)) + '</td>' +
+          '<td class="reason">' + (dreasons || '—') + '</td>' +
+        '</tr>';
+      }
+      deferredHtml += '<div class="scroll-x"><table class="tbl">' +
+        '<thead><tr><th>Pool</th><th>Score</th><th>Why deferred</th></tr></thead>' +
+        '<tbody>' + drows + '</tbody></table></div>';
+    } else {
+      deferredHtml += '<div class="empty">None deferred.</div>';
+    }
+    deferredHtml += '</details>';
+
+    var logHtml = '<details class="sub" data-key="log">' +
+      '<summary>Decision log (' + log.length + ')</summary>';
+    if(log.length){
+      var lrows = '';
+      for(var k = 0; k < log.length; k++){
+        var l = log[k] || {};
+        lrows += '<tr>' +
+          '<td class="num">' + esc(fmtTime(l.t)) + '</td>' +
+          '<td>' + esc(l.kind || '—') + '</td>' +
+          '<td class="mono" title="' + esc(l.target) + '">' + esc(trunc(l.target || '', 28)) + '</td>' +
+          '<td>' + esc(l.status || '—') + '</td>' +
+          '<td class="num">' + (l.ms === null || l.ms === undefined ? '—' : esc(fmtMs(l.ms))) + '</td>' +
+        '</tr>';
+      }
+      logHtml += '<div class="scroll-x"><table class="tbl">' +
+        '<thead><tr><th>Time</th><th>Kind</th><th>Target</th><th>Status</th><th>ms</th></tr></thead>' +
+        '<tbody>' + lrows + '</tbody></table></div>';
+    } else {
+      logHtml += '<div class="empty">No log entries.</div>';
+    }
+    logHtml += '</details>';
+
+    body.innerHTML = strip + candHtml + deferredHtml + logHtml;
+    applyOpenState(body);
+  }
+
+  /* ---------------------------------------------------------------
+     render: briefs
+  --------------------------------------------------------------- */
+  function briefHtml(b){
+    var p = b.pool || {};
+    var verdict = vclass(b.verdict);
+
+    var head = '<div class="brief-head">' +
+      '<span class="chip ' + verdict + '">' + esc(b.verdict || '—') + '</span>' +
+      '<span class="tok">' + esc(p.name || 'Unknown pool') + '</span>';
+
+    if(p.dexId) head += '<span class="meta">' + esc(p.dexId) + '</span>';
+    if(p.ageMin !== null && p.ageMin !== undefined) head += '<span class="meta mono">' + esc(fmtAge(p.ageMin)) + ' old</span>';
+
+    var statsBits = [];
+    if(p.reserveUsd !== null && p.reserveUsd !== undefined) statsBits.push(fmtUsd(p.reserveUsd) + ' reserve');
+    if(p.volume24hUsd !== null && p.volume24hUsd !== undefined) statsBits.push(fmtUsd(p.volume24hUsd) + ' 24h vol');
+    if(statsBits.length) head += '<span class="meta mono">' + esc(statsBits.join(' · ')) + '</span>';
+
+    if(b.confidence !== null && b.confidence !== undefined) head += '<span class="meta mono">conf ' + esc(String(b.confidence)) + '</span>';
+    if(b.filedAt) head += '<span class="meta">' + esc(ago(b.filedAt)) + '</span>';
+
+    if(b.mode && b.mode !== 'live'){
+      head += '<span class="badge">' + esc(b.mode) + '</span>';
+    }
+    if(b.escalated){
+      head += '<span class="badge esc">' + esc((b.previousVerdict || '—') + ' → ' + (b.verdict || '—') + ' on recheck') + '</span>';
+    }
+    head += '</div>';
+
+    var text = b.text ? '<p class="brief-text">' + esc(b.text) + '</p>' : '';
+
+    var evidence = '';
+    var evs = b.evidence || [];
+    if(evs.length){
+      var erows = '';
+      for(var i = 0; i < evs.length; i++){
+        var e = evs[i] || {};
+        erows += '<tr>' +
+          '<td class="sev ' + sevClass(e.severity) + '">' + esc(e.claim || '—') + '</td>' +
+          '<td class="val">' + esc(e.value === null || e.value === undefined ? '—' : e.value) + '</td>' +
+          '<td class="src">' + esc(e.source || '—') + '</td>' +
+        '</tr>';
+      }
+      evidence = '<div class="scroll-x"><table class="ev-table">' +
+        '<thead><tr><th>Claim</th><th>Value</th><th>Source</th></tr></thead>' +
+        '<tbody>' + erows + '</tbody></table></div>';
+    }
+
+    var missing = '';
+    if(b.missing && b.missing.length){
+      missing = '<div class="missing">Not checked: ' + b.missing.map(function(m){ return esc(m); }).join(', ') + '</div>';
+    }
+
+    var links = '<div class="brief-links mono">';
+    if(p.baseMint){
+      links += '<a href="https://solscan.io/token/' + esc(p.baseMint) + '" target="_blank" rel="noopener" title="' + esc(p.baseMint) + '">mint ' + esc(short(p.baseMint)) + ' ↗</a>';
+    }
+    if(p.poolAddress){
+      links += '<a href="https://solscan.io/account/' + esc(p.poolAddress) + '" target="_blank" rel="noopener" title="' + esc(p.poolAddress) + '">pool ' + esc(short(p.poolAddress)) + ' ↗</a>';
+    }
+    if(b.recheck){
+      links += '<span class="muted">recheck ' + esc(fmtWhen(b.recheck)) + '</span>';
+    }
+    links += '</div>';
+
+    return '<article class="brief">' + head + text + evidence + missing + links + '</article>';
+  }
+
+  function renderBriefs(briefs){
+    var el = $('#briefs');
+    if(!briefs.length){
+      el.innerHTML = '<div class="empty">No briefs filed yet — first patrol runs on boot.</div>';
+      return;
+    }
+    var html = '';
+    for(var i = 0; i < briefs.length; i++){
+      html += briefHtml(briefs[i] || {});
+    }
+    el.innerHTML = html;
+  }
+
+  /* ---------------------------------------------------------------
+     render: main
+  --------------------------------------------------------------- */
+  function renderDecision(b){
+    var el = $('#latestDecision');
+    if(!el) return;
+    if(!b){ el.innerHTML = '<h2>Latest decision</h2><div class="empty">No decision filed yet — first patrol runs on boot.</div>'; return; }
+    var ev = b.evidence || [];
+    var trig = ev.filter(function(e){return e.severity==='flag'})[0]
+      || ev.filter(function(e){return e.severity==='warn'})[0] || ev[0];
+    var next = b.verdict === 'FLAG' ? 'Flagged. No action taken; the evidence below is the record.'
+      : b.verdict === 'CLEAR' ? 'Cleared every mandatory check.'
+      : 'On the watchlist; rechecked next patrol against a fresh snapshot.';
+    var html = '<h2>Latest decision</h2><div class="d-head">'
+      + '<span class="chip ' + esc(b.verdict) + '">' + esc(b.verdict) + '</span>'
+      + '<span class="d-name">' + esc((b.pool && b.pool.name) || 'Pool') + '</span>'
+      + '<span class="meta mono">' + esc((b.pool && b.pool.dexId) || '') + ' · ' + esc(fmtAge(b.pool && b.pool.ageMin)) + ' old · ' + esc(fmtUsd(b.pool && b.pool.reserveUsd)) + ' reserve · conf ' + esc(String(b.confidence)) + '</span>';
+    if(b.escalated) html += '<span class="chip FLAG">' + esc(b.previousVerdict) + ' → ' + esc(b.verdict) + ' on recheck</span>';
+    html += '</div>';
+    if(trig) html += '<div class="d-trigger">' + esc(trig.claim) + '</div>';
+    if(b.recheck && b.previous && b.previous.reserveUsd !== null && b.previous.reserveUsd !== undefined)
+      html += '<div class="d-next mono">Reserve ' + esc(fmtUsd(b.previous.reserveUsd)) + ' → ' + esc(fmtUsd(b.pool.reserveUsd)) + ' since last check</div>';
+    if(b.missing && b.missing.length) html += '<div class="d-next">Not verified: ' + esc(b.missing.map(function(m){return {mintAuthority:'mint authority',freezeAuthority:'freeze authority',reserveDepth:'reserve depth',tradeFlow:'trade flow',tradeFlowSample:'trade sample',concentration:'concentration'}[m]||m}).join(', ')) + '</div>';
+    html += '<div class="d-next">' + esc(next) + '</div>';
+    el.innerHTML = html;
+  }
+
+  function render(){
+    if(!STATE) return;
+    var s = STATE;
+    var patrolling = s.status === 'patrolling';
+
+    var dot = $('#statusDot');
+    dot.className = 'dot' + (patrolling ? ' live' : '');
+    $('#statusText').textContent = patrolling ? 'Patrolling' : 'Idle';
+    $('#lastPatrol').textContent = s.lastRunAt ? ('Last patrol ' + ago(s.lastRunAt)) : 'No patrol yet';
+
+    var version = (s.policy && s.policy.version !== null && s.policy.version !== undefined) ? s.policy.version : '—';
+    $('#planKey').innerHTML = '<span>Policy v' + esc(version) + '</span>' +
+      '<span class="sep">·</span>' +
+      '<span>' + esc(planLabel(s.plan)) + '</span>' +
+      '<span class="sep">·</span>' +
+      '<span>key ' + (s.hasKey ? 'set' : 'missing') + '</span>';
+
+    var foot = $('#footVersion');
+    if(foot) foot.textContent = 'v' + version;
+
+    var dis = patrolling || BUSY;
+    $('#btnRun').disabled = dis;
+    $('#btnReplay').disabled = dis;
+
+    renderDecision((s.briefs || [])[0]);
+    renderStream(s.stream || []);
+    renderWatchlist(s.watchlist || []);
+    renderPolicy(s.policy || {});
+    renderRun((s.runs || [])[0]);
+    renderBriefs(s.briefs || []);
+  }
+
+  /* ---------------------------------------------------------------
+     replay banner
+  --------------------------------------------------------------- */
+  function renderReplay(d){
+    var el = $('#replayBanner');
+    if(!d){
+      el.innerHTML = '';
+      return;
+    }
+    if(d.ok === false && d.error){
+      el.innerHTML = '<div class="banner bad"><strong>Replay failed.</strong> ' + esc(d.error) + '</div>';
+      return;
+    }
+
+    var det = d.details || {};
+
+    function list(arr){
+      if(!arr || !arr.length) return '<li class="muted">—</li>';
+      var out = '';
+      for(var i = 0; i < arr.length; i++){
+        var x = arr[i];
+        var txt = (x && typeof x === 'object') ? JSON.stringify(x) : String(x);
+        out += '<li>' + esc(txt) + '</li>';
+      }
+      return out;
+    }
+
+    var match = !!d.match;
+    var cls = match ? 'ok' : 'bad';
+    var headline = match ? 'Replay match' : 'Replay mismatch';
+    var copy = match
+      ? 'The recorded patrol reproduced the same candidate order and the same verdicts.'
+      : 'The recorded patrol diverged from the recording. Compare the sequences below.';
+
+    el.innerHTML = '<div class="banner ' + cls + '">' +
+      '<strong>' + headline + '</strong> — ' + esc(copy) +
+      '<details class="sub" data-key="replay">' +
+        '<summary>Replay details</summary>' +
+        '<div class="replay-grid">' +
+          '<div><h4>Expected order</h4><ol class="mono">' + list(det.expectedOrder) + '</ol></div>' +
+          '<div><h4>Actual order</h4><ol class="mono">' + list(det.actualOrder) + '</ol></div>' +
+          '<div><h4>Expected verdicts</h4><ol class="mono">' + list(det.expectedVerdicts) + '</ol></div>' +
+          '<div><h4>Actual verdicts</h4><ol class="mono">' + list(det.actualVerdicts) + '</ol></div>' +
+        '</div>' +
+      '</details>' +
+    '</div>';
+
+    applyOpenState(el);
+  }
+
+  /* ---------------------------------------------------------------
+     network
+  --------------------------------------------------------------- */
+  function tick(){
+    if(loading) return;
+    loading = true;
+    fetch('/api/state', {cache:'no-store', headers:{'accept':'application/json'}})
+      .then(function(r){
+        if(!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function(s){
+        STATE = s;
+        render();
+      })
+      .catch(function(){
+        if(!STATE){
+          var b = $('#runBody');
+          if(b) b.innerHTML = '<div class="empty">Waking the agent… (waiting for /api/state)</div>';
+        }
+      })
+      .then(function(){ loading = false; });
+  }
+
+  /* ---------------------------------------------------------------
+     actions
+  --------------------------------------------------------------- */
+  $('#btnRun').addEventListener('click', function(){
+    if(BUSY) return;
+    BUSY = true;
+    render();
+    fetch('/api/patrol', {method:'POST', headers:{'accept':'application/json'}})
+      .then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(d){
+          return {status:r.status, data:d};
+        });
+      })
+      .then(function(res){
+        var d = res.data || {};
+        if(res.status === 429 || d.ok === false){
+          var sec = d.retryAfterSec;
+          if(sec !== null && sec !== undefined){
+            toast('Patrol already running. Retry in ' + sec + 's.');
+          } else {
+            toast(d.error ? String(d.error) : 'Patrol could not start.');
+          }
+        }
+      })
+      .catch(function(){
+        toast('Patrol request failed.');
+      })
+      .then(function(){
+        BUSY = false;
+        tick();
+      });
+  });
+
+  $('#btnReplay').addEventListener('click', function(){
+    if(BUSY) return;
+    BUSY = true;
+    render();
+    fetch('/api/replay', {method:'POST', headers:{'accept':'application/json'}})
+      .then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(d){
+          return {status:r.status, data:d};
+        });
+      })
+      .then(function(res){
+        var d = res.data || {};
+        if(res.status === 429){
+          toast('Replay already running. Retry in ' + (d.retryAfterSec !== null && d.retryAfterSec !== undefined ? d.retryAfterSec + 's' : 'a few seconds') + '.');
+          return;
+        }
+        renderReplay(d);
+      })
+      .catch(function(){
+        renderReplay({ok:false, error:'Replay request failed.'});
+      })
+      .then(function(){
+        BUSY = false;
+        tick();
+      });
+  });
+
+  /* ---------------------------------------------------------------
+     boot
+  --------------------------------------------------------------- */
+  tick();
+  setInterval(tick, 4000);
+
+})();
+</script>
+</body>
+</html>
