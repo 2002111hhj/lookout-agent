@@ -48,7 +48,7 @@ const MEGAFILTER_PATH = '/onchain/pools/megafilter?page=1&networks=solana&reserv
 
 const config = {
   PORT: envNum('PORT', 3100),
-  CG_BASE: process.env.COINGECKO_API_BASE || 'https://api.coingecko.com/api/v3',
+  CG_BASE: process.env.COINGECKO_API_BASE || ((process.env.COINGECKO_PLAN || 'demo').toLowerCase() === 'analyst' ? 'https://pro-api.coingecko.com/api/v3' : 'https://api.coingecko.com/api/v3'),
   CG_KEY: process.env.COINGECKO_DEMO_API_KEY || process.env.COINGECKO_API_KEY || '',
   CG_PLAN: (process.env.COINGECKO_PLAN || 'demo').toLowerCase(),
   RPC_URL: process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com',
