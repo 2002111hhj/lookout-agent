@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: lookout-agent
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.js
+    envVars:
+      - key: COINGECKO_DEMO_API_KEY
+        sync: false
+      - key: COINGECKO_PLAN
+        value: demo
